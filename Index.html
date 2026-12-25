@@ -146,7 +146,7 @@
       margin-bottom: 4px;
       font-weight: 500;
     }
-    input[type="text"], input[type="datetime-local"] {
+    input[type="text"], input[type="datetime-local"], textarea {
       width: 100%;
       border: 1.5px solid var(--border);
       background: var(--surface-soft);
@@ -158,7 +158,8 @@
       outline: none;
       transition: border-color 0.2s, background 0.2s;
     }
-    input:focus { border-color: var(--accent); background: #fff; }
+    textarea { resize: vertical; min-height: 64px; }
+    input:focus, textarea:focus { border-color: var(--accent); background: #fff; }
 
     .btn {
       border: 0;
@@ -178,6 +179,14 @@
       box-shadow: 0 6px 16px -6px rgba(220, 38, 38, 0.55);
     }
     .btn-dark { background: #111827; color: #fff; flex: 1; }
+    .btn-cal {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid #fecaca;
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+    }
     .btn-ghost {
       background: var(--surface-soft);
       color: var(--muted);
@@ -244,6 +253,24 @@
     }
     .badge.ok { background: var(--ok-soft); color: var(--ok); }
 
+    .note-box {
+      margin-top: 10px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+    .note-box label { color: #92400e; margin-bottom: 3px; }
+    .note-box textarea {
+      background: transparent;
+      border: 0;
+      padding: 2px 0;
+      min-height: 40px;
+      font-size: 0.84rem;
+      color: #451a03;
+    }
+    .note-box textarea:focus { background: rgba(255, 255, 255, 0.7); }
+
     .stepper {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -288,9 +315,19 @@
     .stage-box-head {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       font-size: 0.72rem;
       font-weight: 600;
       margin-bottom: 4px;
+    }
+    .mini-cal-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 0.68rem;
+      cursor: pointer;
+      color: var(--text);
     }
     .stage-box input[type="datetime-local"] {
       padding: 6px 8px;
@@ -299,7 +336,7 @@
       background: #fff;
     }
 
-    .card-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .card-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 
     .empty {
       text-align: center;
@@ -369,12 +406,16 @@
     <section id="formCard" class="card">
       <div class="section-title">
         <span>➕ เพิ่มงานใหม่</span>
-        <span style="font-size:0.74rem; color:var(--muted); font-weight:400;">ตั้งวัน-เวลาแจ้งเตือนแยกขั้นได้</span>
+        <span style="font-size:0.74rem; color:var(--muted); font-weight:400;">ตั้งวัน-เวลาและโน้ตได้</span>
       </div>
       <div class="form-grid">
         <div class="span-2">
           <label for="jobTitle">ชื่องาน / รายการสั่งของ</label>
-          <input id="jobTitle" type="text" placeholder="เช่น ติดตั้งแอร์ / สั่งสินค้า ST350" />
+          <input id="jobTitle" type="text" placeholder="เช่น ติดตั้งแอร์ที่บ้าน / สั่งเฟอร์นิเจอร์" />
+        </div>
+        <div class="span-2">
+          <label for="jobNote">หมายเหตุ / โน้ต (จะส่งไปที่ปฏิทินมือถือด้วย)</label>
+          <textarea id="jobNote" placeholder="เช่น เบอร์ช่าง, ชื่อร้าน, ยอดชำระ หรือรายละเอียดที่ต้องจำ"></textarea>
         </div>
         <div>
           <label for="dtOrder">1. สั่งของ</label>
@@ -453,7 +494,7 @@
 
     function updatePermUI() {
       if (!('Notification' in window)) {
-        permText.textContent = 'เบราว์เซอร์ไม่รองรับแจ้งเตือน';
+        permText.textContent = 'ใช้ปุ่ม "เพิ่มลงปฏิทิน" เพื่อให้เด้งเตือนได้';
         permBtn.disabled = true;
         return;
       }
@@ -498,6 +539,7 @@
 
     function addJob() {
       const titleEl = document.getElementById('jobTitle');
+      const noteEl = document.getElementById('jobNote');
       const title = titleEl.value.trim();
       if (!title) {
         titleEl.focus();
@@ -506,14 +548,23 @@
       jobs.unshift({
         id: Date.now(),
         title,
+        note: noteEl.value.trim(),
         stageIndex: 0,
         schedule: dateInputs.map(el => el.value),
         notified: [false, false, false, false]
       });
       titleEl.value = '';
+      noteEl.value = '';
       save();
       render();
       checkDueNotifications();
+    }
+
+    function updateJobNote(jobId, value) {
+      const job = jobs.find(j => j.id === jobId);
+      if (!job) return;
+      job.note = value;
+      save();
     }
 
     function updateStageDate(jobId, stageIdx, value) {
@@ -538,6 +589,77 @@
       jobs = jobs.filter(j => j.id !== jobId);
       save();
       render();
+    }
+
+    function toIcsDate(dateObj) {
+      return dateObj.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    }
+
+    function escapeIcs(text) {
+      return String(text || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/\n/g, '\\n')
+        .replace(/,/g, '\\,')
+        .replace(/;/g, '\\;');
+    }
+
+    function exportToCalendar(jobId, singleStageIdx = null) {
+      const job = jobs.find(j => j.id === jobId);
+      if (!job) return;
+
+      const indices = singleStageIdx !== null ? [singleStageIdx] : [0, 1, 2, 3];
+      const nowStamp = toIcsDate(new Date());
+      const events = [];
+
+      indices.forEach(idx => {
+        const dtStr = job.schedule[idx];
+        if (!dtStr) return;
+        const start = new Date(dtStr);
+        if (isNaN(start)) return;
+        const end = new Date(start.getTime() + 30 * 60 * 1000);
+        const stageName = STAGES[idx];
+        const summary = `[${stageName}] ${job.title}`;
+        const noteText = job.note ? job.note : 'ไม่มีหมายเหตุเพิ่มเติม';
+        const desc = `ขั้นตอน: ${stageName}\nงาน: ${job.title}\nหมายเหตุ: ${noteText}\n\nเปิดแอป: ${window.location.href}`;
+
+        events.push([
+          'BEGIN:VEVENT',
+          `UID:trackflow-${job.id}-${idx}@github.io`,
+          `DTSTAMP:${nowStamp}`,
+          `DTSTART:${toIcsDate(start)}`,
+          `DTEND:${toIcsDate(end)}`,
+          `SUMMARY:${escapeIcs(summary)}`,
+          `DESCRIPTION:${escapeIcs(desc)}`,
+          'BEGIN:VALARM',
+          'TRIGGER:PT0M',
+          'ACTION:DISPLAY',
+          `DESCRIPTION:${escapeIcs(summary)}`,
+          'END:VALARM',
+          'END:VEVENT'
+        ].join('\r\n'));
+      });
+
+      if (events.length === 0) return;
+
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//TrackFlow//TH',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        ...events,
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `trackflow-${job.id}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function checkDueNotifications() {
@@ -600,8 +722,8 @@
           return `
             <div class="stage-box ${cls}">
               <div class="stage-box-head">
-                <span>${idx + 1}. ${name}</span>
-                <span>${state}</span>
+                <span>${idx + 1}. ${name} (${state})</span>
+                <button class="mini-cal-btn" onclick="exportToCalendar(${job.id}, ${idx})" title="เพิ่มขั้นตอนนี้ลงปฏิทิน">📅</button>
               </div>
               <input type="datetime-local" value="${job.schedule[idx] || ''}"
                 onchange="updateStageDate(${job.id}, ${idx}, this.value)" />
@@ -620,11 +742,16 @@
               </div>
               <button class="btn-ghost" onclick="deleteJob(${job.id})">ลบ</button>
             </div>
+            <div class="note-box">
+              <label>📝 หมายเหตุ / โน้ต</label>
+              <textarea placeholder="พิมพ์รายละเอียดเพิ่มเติม..." onchange="updateJobNote(${job.id}, this.value)">${escapeHtml(job.note || '')}</textarea>
+            </div>
             <div class="stepper">${stepperHtml}</div>
             <div class="stage-dates">${boxesHtml}</div>
             <div class="card-actions">
+              <button class="btn btn-cal" onclick="exportToCalendar(${job.id})">📅 เพิ่มทั้งหมดลงปฏิทิน</button>
               <button class="btn btn-dark" ${isDone ? 'disabled' : ''} onclick="advanceJob(${job.id})">
-                ${isDone ? 'ดำเนินการครบแล้ว' : 'เลื่อนเป็น: ' + STAGES[job.stageIndex + 1]}
+                ${isDone ? 'เสร็จแล้ว' : 'เลื่อนเป็น: ' + STAGES[job.stageIndex + 1]}
               </button>
             </div>
           </article>
@@ -633,7 +760,7 @@
     }
 
     function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, m => ({
+      return String(str).replace(/[&<>"']/g, m => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[m]));
     }
