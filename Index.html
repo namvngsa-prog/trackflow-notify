@@ -147,7 +147,7 @@
       margin-bottom: 4px;
       font-weight: 500;
     }
-    input[type="text"], input[type="url"], input[type="datetime-local"], textarea {
+    input[type="text"], input[type="datetime-local"], textarea {
       width: 100%;
       border: 1.5px solid var(--border);
       background: var(--surface-soft);
@@ -198,7 +198,7 @@
     }
     .btn:disabled { background: #e5e7eb; color: #9ca3af; box-shadow: none; cursor: not-allowed; }
 
-    .sync-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .sync-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
     .sync-status { font-size: 0.76rem; color: var(--muted); margin-top: 6px; }
 
     .tabs {
@@ -415,24 +415,15 @@
 
     <section class="card">
       <div class="section-title">
-        <span>🔗 แชร์ข้อมูลผ่านลิงก์ (Sync ทีม)</span>
+        <span>🔗 ห้องแชร์ข้อมูลกลาง (Google Sheets)</span>
         <button id="copyShareBtn" class="btn-ghost">คัดลอกลิงก์แชร์</button>
       </div>
-      <div class="form-grid">
-        <div>
-          <label for="roomInput">รหัสกลุ่ม / ห้องงาน</label>
-          <input id="roomInput" type="text" placeholder="เช่น team-main" />
-        </div>
-        <div>
-          <label for="apiUrlInput">ลิงก์ Apps Script Web App (ไม่บังคับ)</label>
-          <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
-        </div>
-      </div>
       <div class="sync-row">
-        <button id="saveSyncBtn" class="btn-ghost">บันทึกการเชื่อมต่อ</button>
+        <input id="roomInput" type="text" placeholder="รหัสห้อง เช่น team-main" style="flex:1;min-width:160px;" />
+        <button id="saveRoomBtn" class="btn-ghost">สลับห้อง</button>
         <button id="pullSyncBtn" class="btn-ghost">ดึงข้อมูลล่าสุด</button>
       </div>
-      <div id="syncStatus" class="sync-status">โหมดในเครื่อง (localStorage) — ใส่ลิงก์ Apps Script เพื่อซิงก์ให้ทุกคนเห็นตรงกัน</div>
+      <div id="syncStatus" class="sync-status">กำลังเชื่อมต่อฐานข้อมูลกลาง...</div>
     </section>
 
     <section id="formCard" class="card">
@@ -481,24 +472,18 @@
   </button>
 
   <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzuY8StejmDL01pDTtwJpxYW7k6Bq5tvAnd6ZpD6KYy_Jv1Xvec4skBTJtEpLMfLGxf/exec';
     const STAGES = ['สั่งของ', 'ส่งของ/ช่างติดตั้ง'];
     const STORAGE_KEY = 'workflow_jobs_v2_2stages';
-    const SYNC_CFG_KEY = 'trackflow_sync_cfg_v1';
+    const ROOM_KEY = 'trackflow_room_v1';
 
     const params = new URLSearchParams(window.location.search);
-    const savedCfg = JSON.parse(localStorage.getItem(SYNC_CFG_KEY) || '{}');
-
-    let syncCfg = {
-      room: params.get('room') || savedCfg.room || 'default-room',
-      apiUrl: params.get('api') || savedCfg.apiUrl || ''
-    };
-    localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg));
+    let currentRoom = (params.get('room') || localStorage.getItem(ROOM_KEY) || 'default-room').trim() || 'default-room';
+    localStorage.setItem(ROOM_KEY, currentRoom);
 
     const roomInput = document.getElementById('roomInput');
-    const apiUrlInput = document.getElementById('apiUrlInput');
     const syncStatus = document.getElementById('syncStatus');
-    roomInput.value = syncCfg.room;
-    apiUrlInput.value = syncCfg.apiUrl;
+    roomInput.value = currentRoom;
 
     let jobs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     let currentFilter = 'all';
@@ -535,39 +520,34 @@
 
     async function pushToCloud() {
       saveLocal();
-      if (!syncCfg.apiUrl) return;
       try {
-        syncStatus.textContent = 'กำลังซิงก์ข้อมูลขึ้นกลุ่ม...';
-        await fetch(syncCfg.apiUrl, {
+        syncStatus.textContent = `กำลังบันทึกขึ้นชีต (ห้อง: ${currentRoom})...`;
+        await fetch(API_URL, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'saveAll', room: syncCfg.room, jobs })
+          body: JSON.stringify({ action: 'saveAll', room: currentRoom, jobs })
         });
-        syncStatus.textContent = `ซิงก์แล้ว (ห้อง: ${syncCfg.room})`;
+        syncStatus.textContent = `บันทึกและซิงก์แล้ว (ห้อง: ${currentRoom})`;
       } catch (e) {
-        syncStatus.textContent = 'ซิงก์ไม่สำเร็จ (บันทึกในเครื่องแล้ว)';
+        syncStatus.textContent = 'ซิงก์ไม่สำเร็จ (สำรองไว้ในเครื่องแล้ว)';
       }
     }
 
     async function pullFromCloud() {
-      if (!syncCfg.apiUrl) {
-        syncStatus.textContent = `โหมดในเครื่อง (ห้อง: ${syncCfg.room})`;
-        return;
-      }
       try {
-        syncStatus.textContent = 'กำลังดึงข้อมูลจากกลุ่ม...';
-        const sep = syncCfg.apiUrl.includes('?') ? '&' : '?';
-        const res = await fetch(`${syncCfg.apiUrl}${sep}room=${encodeURIComponent(syncCfg.room)}`);
+        syncStatus.textContent = `กำลังดึงข้อมูลจากชีต (ห้อง: ${currentRoom})...`;
+        const sep = API_URL.includes('?') ? '&' : '?';
+        const res = await fetch(`${API_URL}${sep}room=${encodeURIComponent(currentRoom)}`);
         const data = await res.json();
         if (Array.isArray(data.jobs)) {
           jobs = data.jobs;
           saveLocal();
           render();
         }
-        syncStatus.textContent = `อัปเดตล่าสุดจากห้อง: ${syncCfg.room}`;
+        syncStatus.textContent = `ซิงก์ล่าสุดจากห้อง: ${currentRoom}`;
       } catch (e) {
-        syncStatus.textContent = 'ดึงข้อมูลไม่สำเร็จ ใช้ข้อมูลในเครื่องชั่วคราว';
+        syncStatus.textContent = 'ดึงข้อมูลไม่สำเร็จ ใช้ข้อมูลสำรองในเครื่องชั่วคราว';
       }
     }
 
@@ -832,12 +812,9 @@
       return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
-    document.getElementById('saveSyncBtn').addEventListener('click', () => {
-      syncCfg = {
-        room: (roomInput.value || 'default-room').trim(),
-        apiUrl: apiUrlInput.value.trim()
-      };
-      localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg));
+    document.getElementById('saveRoomBtn').addEventListener('click', () => {
+      currentRoom = (roomInput.value || 'default-room').trim() || 'default-room';
+      localStorage.setItem(ROOM_KEY, currentRoom);
       pullFromCloud();
     });
 
@@ -845,11 +822,11 @@
 
     document.getElementById('copyShareBtn').addEventListener('click', async () => {
       const u = new URL(window.location.href);
-      u.searchParams.set('room', syncCfg.room);
-      if (syncCfg.apiUrl) u.searchParams.set('api', syncCfg.apiUrl);
+      u.searchParams.set('room', currentRoom);
+      u.searchParams.delete('api');
       try {
         await navigator.clipboard.writeText(u.toString());
-        syncStatus.textContent = 'คัดลอกลิงก์แชร์แล้ว ส่งให้คนอื่นเปิดได้เลย';
+        syncStatus.textContent = `คัดลอกลิงก์แชร์ห้อง "${currentRoom}" แล้ว`;
       } catch (e) {
         prompt('คัดลอกลิงก์แชร์ด้านล่าง:', u.toString());
       }
