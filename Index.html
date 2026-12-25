@@ -1,0 +1,98 @@
+const SHEET_NAME = 'TrackFlowJobs';
+const STAGES = ['สั่งของ', 'ส่งของ', 'ช่างเข้าติดตั้ง', 'งานสำเร็จ'];
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('TrackFlow — แจ้งเตือนสถานะงาน')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+}
+
+function getSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.appendRow(['id', 'title', 'stageIndex', 'scheduleJson', 'notifiedJson', 'updatedAt']);
+  }
+  return sheet;
+}
+
+function getJobs() {
+  const sheet = getSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const rows = sheet.getRange(2, 1, lastRow - 1, 6).getValues();
+  return rows.map(r => ({
+    id: Number(r[0]),
+    title: String(r[1] || ''),
+    stageIndex: Number(r[2] || 0),
+    schedule: safeJson_(r[3], ['', '', '', '']),
+    notified: safeJson_(r[4], [false, false, false, false]),
+    updatedAt: String(r[5] || '')
+  })).sort((a, b) => b.id - a.id);
+}
+
+function addJob(title, schedule) {
+  const sheet = getSheet_();
+  const job = {
+    id: Date.now(),
+    title: String(title || '').trim(),
+    stageIndex: 0,
+    schedule: Array.isArray(schedule) ? schedule.slice(0, 4) : ['', '', '', ''],
+    notified: [false, false, false, false],
+    updatedAt: new Date().toISOString()
+  };
+  sheet.appendRow([
+    job.id,
+    job.title,
+    job.stageIndex,
+    JSON.stringify(job.schedule),
+    JSON.stringify(job.notified),
+    job.updatedAt
+  ]);
+  return getJobs();
+}
+
+function updateJob(updatedJob) {
+  const sheet = getSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const data = sheet.getRange(2, 1, lastRow - 1, 6).getValues();
+  for (let i = 0; i < data.length; i++) {
+    if (Number(data[i][0]) === Number(updatedJob.id)) {
+      const rowNum = i + 2;
+      sheet.getRange(rowNum, 3, 1, 4).setValues([[
+        Number(updatedJob.stageIndex || 0),
+        JSON.stringify(updatedJob.schedule || ['', '', '', '']),
+        JSON.stringify(updatedJob.notified || [false, false, false, false]),
+        new Date().toISOString()
+      ]]);
+      break;
+    }
+  }
+  return getJobs();
+}
+
+function deleteJob(id) {
+  const sheet = getSheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const data = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  for (let i = 0; i < data.length; i++) {
+    if (Number(data[i][0]) === Number(id)) {
+      sheet.deleteRow(i + 2);
+      break;
+    }
+  }
+  return getJobs();
+}
+
+function safeJson_(val, fallback) {
+  try {
+    const parsed = JSON.parse(val);
+    return Array.isArray(parsed) ? parsed : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
