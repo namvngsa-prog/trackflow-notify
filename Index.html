@@ -132,6 +132,7 @@
       font-size: 0.95rem;
       font-weight: 600;
       margin-bottom: 12px;
+      gap: 8px;
     }
     .form-grid {
       display: grid;
@@ -146,7 +147,7 @@
       margin-bottom: 4px;
       font-weight: 500;
     }
-    input[type="text"], input[type="datetime-local"], textarea {
+    input[type="text"], input[type="url"], input[type="datetime-local"], textarea {
       width: 100%;
       border: 1.5px solid var(--border);
       background: var(--surface-soft);
@@ -197,6 +198,9 @@
     }
     .btn:disabled { background: #e5e7eb; color: #9ca3af; box-shadow: none; cursor: not-allowed; }
 
+    .sync-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .sync-status { font-size: 0.76rem; color: var(--muted); margin-top: 6px; }
+
     .tabs {
       display: flex;
       gap: 8px;
@@ -239,11 +243,12 @@
       gap: 10px;
     }
     .job-title { font-size: 1rem; font-weight: 600; }
+    .job-owner { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      margin-top: 5px;
+      margin-top: 6px;
       padding: 3px 10px;
       border-radius: 999px;
       font-size: 0.72rem;
@@ -269,32 +274,36 @@
       font-size: 0.84rem;
       color: #451a03;
     }
-    .note-box textarea:focus { background: rgba(255, 255, 255, 0.7); }
 
     .stepper {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
       margin: 14px 0 12px;
-      position: relative;
     }
-    .step-item { text-align: center; }
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: #f3f4f6;
+    }
     .step-circle {
-      width: 28px; height: 28px;
+      width: 26px; height: 26px;
       border-radius: 50%;
-      margin: 0 auto 4px;
+      flex-shrink: 0;
       display: grid; place-items: center;
       font-size: 0.78rem;
       font-weight: 700;
-      background: #f3f4f6;
-      color: #9ca3af;
+      background: #e5e7eb;
+      color: #6b7280;
     }
+    .step-item.done { background: var(--ok-soft); }
     .step-item.done .step-circle { background: var(--ok); color: #fff; }
-    .step-item.current .step-circle {
-      background: var(--accent); color: #fff;
-      box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.16);
-    }
-    .step-label { font-size: 0.68rem; color: var(--muted); font-weight: 500; line-height: 1.2; }
+    .step-item.current { background: var(--accent-soft); }
+    .step-item.current .step-circle { background: var(--accent); color: #fff; }
+    .step-label { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
     .step-item.current .step-label { color: var(--accent); font-weight: 600; }
     .step-item.done .step-label { color: var(--ok); }
 
@@ -319,6 +328,7 @@
       font-size: 0.72rem;
       font-weight: 600;
       margin-bottom: 4px;
+      gap: 4px;
     }
     .mini-cal-btn {
       border: 1px solid var(--border);
@@ -363,7 +373,7 @@
     }
 
     @media (max-width: 520px) {
-      .form-grid, .stage-dates { grid-template-columns: 1fr; }
+      .form-grid, .stage-dates, .stepper { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -375,7 +385,7 @@
         <div class="brand-icon">🔔</div>
         <div>
           <h1>TrackFlow</h1>
-          <p>ติดตามและแจ้งเตือน 4 ขั้นตอน</p>
+          <p>ติดตามและแจ้งเตือน 2 ขั้นตอน</p>
         </div>
       </div>
       <button id="permBtn" class="icon-btn">เปิดแจ้งเตือน</button>
@@ -403,13 +413,39 @@
       <button id="testBtn" class="btn-ghost">ทดสอบเด้ง</button>
     </div>
 
+    <section class="card">
+      <div class="section-title">
+        <span>🔗 แชร์ข้อมูลผ่านลิงก์ (Sync ทีม)</span>
+        <button id="copyShareBtn" class="btn-ghost">คัดลอกลิงก์แชร์</button>
+      </div>
+      <div class="form-grid">
+        <div>
+          <label for="roomInput">รหัสกลุ่ม / ห้องงาน</label>
+          <input id="roomInput" type="text" placeholder="เช่น team-main" />
+        </div>
+        <div>
+          <label for="apiUrlInput">ลิงก์ Apps Script Web App (ไม่บังคับ)</label>
+          <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+      </div>
+      <div class="sync-row">
+        <button id="saveSyncBtn" class="btn-ghost">บันทึกการเชื่อมต่อ</button>
+        <button id="pullSyncBtn" class="btn-ghost">ดึงข้อมูลล่าสุด</button>
+      </div>
+      <div id="syncStatus" class="sync-status">โหมดในเครื่อง (localStorage) — ใส่ลิงก์ Apps Script เพื่อซิงก์ให้ทุกคนเห็นตรงกัน</div>
+    </section>
+
     <section id="formCard" class="card">
       <div class="section-title">
         <span>➕ เพิ่มงานใหม่</span>
-        <span style="font-size:0.74rem; color:var(--muted); font-weight:400;">ตั้งวัน-เวลาและโน้ตได้</span>
+        <span style="font-size:0.74rem; color:var(--muted); font-weight:400;">ระบุผู้ลงข้อมูลและวัน-เวลาได้</span>
       </div>
       <div class="form-grid">
-        <div class="span-2">
+        <div>
+          <label for="ownerName">ชื่อผู้ลงข้อมูล</label>
+          <input id="ownerName" type="text" placeholder="เช่น พี่อ๊อด / แอดมิน" />
+        </div>
+        <div>
           <label for="jobTitle">ชื่องาน / รายการสั่งของ</label>
           <input id="jobTitle" type="text" placeholder="เช่น ติดตั้งแอร์ที่บ้าน / สั่งเฟอร์นิเจอร์" />
         </div>
@@ -422,16 +458,8 @@
           <input id="dtOrder" type="datetime-local" />
         </div>
         <div>
-          <label for="dtShip">2. ส่งของ</label>
-          <input id="dtShip" type="datetime-local" />
-        </div>
-        <div>
-          <label for="dtInstall">3. ช่างเข้าติดตั้ง</label>
-          <input id="dtInstall" type="datetime-local" />
-        </div>
-        <div>
-          <label for="dtDone">4. งานสำเร็จ</label>
-          <input id="dtDone" type="datetime-local" />
+          <label for="dtShipInstall">2. ส่งของ/ช่างติดตั้ง</label>
+          <input id="dtShipInstall" type="datetime-local" />
         </div>
         <div class="span-2">
           <button id="addBtn" class="btn btn-primary">บันทึกและตั้งแจ้งเตือน</button>
@@ -453,8 +481,24 @@
   </button>
 
   <script>
-    const STAGES = ['สั่งของ', 'ส่งของ', 'ช่างเข้าติดตั้ง', 'งานสำเร็จ'];
-    const STORAGE_KEY = 'workflow_jobs_dated_v1';
+    const STAGES = ['สั่งของ', 'ส่งของ/ช่างติดตั้ง'];
+    const STORAGE_KEY = 'workflow_jobs_v2_2stages';
+    const SYNC_CFG_KEY = 'trackflow_sync_cfg_v1';
+
+    const params = new URLSearchParams(window.location.search);
+    const savedCfg = JSON.parse(localStorage.getItem(SYNC_CFG_KEY) || '{}');
+
+    let syncCfg = {
+      room: params.get('room') || savedCfg.room || 'default-room',
+      apiUrl: params.get('api') || savedCfg.apiUrl || ''
+    };
+    localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg));
+
+    const roomInput = document.getElementById('roomInput');
+    const apiUrlInput = document.getElementById('apiUrlInput');
+    const syncStatus = document.getElementById('syncStatus');
+    roomInput.value = syncCfg.room;
+    apiUrlInput.value = syncCfg.apiUrl;
 
     let jobs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     let currentFilter = 'all';
@@ -465,12 +509,9 @@
     const testBtn = document.getElementById('testBtn');
     const addBtn = document.getElementById('addBtn');
     const jobList = document.getElementById('jobList');
-
     const dateInputs = [
       document.getElementById('dtOrder'),
-      document.getElementById('dtShip'),
-      document.getElementById('dtInstall'),
-      document.getElementById('dtDone')
+      document.getElementById('dtShipInstall')
     ];
 
     function toLocalInputValue(d) {
@@ -488,8 +529,46 @@
       });
     }
 
-    function save() {
+    function saveLocal() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
+    }
+
+    async function pushToCloud() {
+      saveLocal();
+      if (!syncCfg.apiUrl) return;
+      try {
+        syncStatus.textContent = 'กำลังซิงก์ข้อมูลขึ้นกลุ่ม...';
+        await fetch(syncCfg.apiUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveAll', room: syncCfg.room, jobs })
+        });
+        syncStatus.textContent = `ซิงก์แล้ว (ห้อง: ${syncCfg.room})`;
+      } catch (e) {
+        syncStatus.textContent = 'ซิงก์ไม่สำเร็จ (บันทึกในเครื่องแล้ว)';
+      }
+    }
+
+    async function pullFromCloud() {
+      if (!syncCfg.apiUrl) {
+        syncStatus.textContent = `โหมดในเครื่อง (ห้อง: ${syncCfg.room})`;
+        return;
+      }
+      try {
+        syncStatus.textContent = 'กำลังดึงข้อมูลจากกลุ่ม...';
+        const sep = syncCfg.apiUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${syncCfg.apiUrl}${sep}room=${encodeURIComponent(syncCfg.room)}`);
+        const data = await res.json();
+        if (Array.isArray(data.jobs)) {
+          jobs = data.jobs;
+          saveLocal();
+          render();
+        }
+        syncStatus.textContent = `อัปเดตล่าสุดจากห้อง: ${syncCfg.room}`;
+      } catch (e) {
+        syncStatus.textContent = 'ดึงข้อมูลไม่สำเร็จ ใช้ข้อมูลในเครื่องชั่วคราว';
+      }
     }
 
     function updatePermUI() {
@@ -532,39 +611,45 @@
       if (!dtStr) return '-';
       const d = new Date(dtStr);
       if (isNaN(d)) return '-';
-      return d.toLocaleString('th-TH', {
-        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
-      });
+      return d.toLocaleString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
     }
 
     function addJob() {
+      const ownerEl = document.getElementById('ownerName');
       const titleEl = document.getElementById('jobTitle');
       const noteEl = document.getElementById('jobNote');
       const title = titleEl.value.trim();
-      if (!title) {
-        titleEl.focus();
-        return;
-      }
+      if (!title) { titleEl.focus(); return; }
+
       jobs.unshift({
         id: Date.now(),
+        owner: ownerEl.value.trim() || 'ไม่ระบุชื่อ',
         title,
         note: noteEl.value.trim(),
         stageIndex: 0,
+        done: false,
         schedule: dateInputs.map(el => el.value),
-        notified: [false, false, false, false]
+        notified: [false, false]
       });
       titleEl.value = '';
       noteEl.value = '';
-      save();
+      pushToCloud();
       render();
       checkDueNotifications();
+    }
+
+    function updateJobOwner(jobId, value) {
+      const job = jobs.find(j => j.id === jobId);
+      if (!job) return;
+      job.owner = value;
+      pushToCloud();
     }
 
     function updateJobNote(jobId, value) {
       const job = jobs.find(j => j.id === jobId);
       if (!job) return;
       job.note = value;
-      save();
+      pushToCloud();
     }
 
     function updateStageDate(jobId, stageIdx, value) {
@@ -572,22 +657,27 @@
       if (!job) return;
       job.schedule[stageIdx] = value;
       job.notified[stageIdx] = false;
-      save();
+      pushToCloud();
       render();
     }
 
     function advanceJob(jobId) {
       const job = jobs.find(j => j.id === jobId);
-      if (!job || job.stageIndex >= STAGES.length - 1) return;
-      job.stageIndex += 1;
-      save();
+      if (!job || job.done) return;
+      if (job.stageIndex === 0) {
+        job.stageIndex = 1;
+        sendNotify(`อัปเดต: ${job.title}`, `สถานะเปลี่ยนเป็น "${STAGES[1]}"`);
+      } else {
+        job.done = true;
+        sendNotify(`งานสำเร็จ: ${job.title}`, `ผู้ลงข้อมูล: ${job.owner || '-'}`);
+      }
+      pushToCloud();
       render();
-      sendNotify(`อัปเดต: ${job.title}`, `สถานะเปลี่ยนเป็น "${STAGES[job.stageIndex]}"`);
     }
 
     function deleteJob(jobId) {
       jobs = jobs.filter(j => j.id !== jobId);
-      save();
+      pushToCloud();
       render();
     }
 
@@ -596,18 +686,13 @@
     }
 
     function escapeIcs(text) {
-      return String(text || '')
-        .replace(/\\/g, '\\\\')
-        .replace(/\n/g, '\\n')
-        .replace(/,/g, '\\,')
-        .replace(/;/g, '\\;');
+      return String(text || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
     }
 
     function exportToCalendar(jobId, singleStageIdx = null) {
       const job = jobs.find(j => j.id === jobId);
       if (!job) return;
-
-      const indices = singleStageIdx !== null ? [singleStageIdx] : [0, 1, 2, 3];
+      const indices = singleStageIdx !== null ? [singleStageIdx] : [0, 1];
       const nowStamp = toIcsDate(new Date());
       const events = [];
 
@@ -619,8 +704,13 @@
         const end = new Date(start.getTime() + 30 * 60 * 1000);
         const stageName = STAGES[idx];
         const summary = `[${stageName}] ${job.title}`;
-        const noteText = job.note ? job.note : 'ไม่มีหมายเหตุเพิ่มเติม';
-        const desc = `ขั้นตอน: ${stageName}\nงาน: ${job.title}\nหมายเหตุ: ${noteText}\n\nเปิดแอป: ${window.location.href}`;
+        const desc = [
+          `ผู้ลงข้อมูล: ${job.owner || '-'}`,
+          `ขั้นตอน: ${stageName}`,
+          `งาน: ${job.title}`,
+          `หมายเหตุ: ${job.note || '-'}`,
+          `ลิงก์: ${window.location.href}`
+        ].join('\n');
 
         events.push([
           'BEGIN:VEVENT',
@@ -630,28 +720,16 @@
           `DTEND:${toIcsDate(end)}`,
           `SUMMARY:${escapeIcs(summary)}`,
           `DESCRIPTION:${escapeIcs(desc)}`,
-          'BEGIN:VALARM',
-          'TRIGGER:PT0M',
-          'ACTION:DISPLAY',
+          'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY',
           `DESCRIPTION:${escapeIcs(summary)}`,
-          'END:VALARM',
-          'END:VEVENT'
+          'END:VALARM', 'END:VEVENT'
         ].join('\r\n'));
       });
 
-      if (events.length === 0) return;
-
-      const icsContent = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//TrackFlow//TH',
-        'CALSCALE:GREGORIAN',
-        'METHOD:PUBLISH',
-        ...events,
-        'END:VCALENDAR'
-      ].join('\r\n');
-
-      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      if (!events.length) return;
+      const blob = new Blob([
+        ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TrackFlow//TH', ...events, 'END:VCALENDAR'].join('\r\n')
+      ], { type: 'text/calendar;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -671,74 +749,67 @@
           const t = new Date(dtStr).getTime();
           if (!isNaN(t) && now >= t) {
             job.notified[idx] = true;
-            if (idx > job.stageIndex) job.stageIndex = idx;
+            if (idx > job.stageIndex && !job.done) job.stageIndex = idx;
             changed = true;
-            sendNotify(`ถึงกำหนด: ${job.title}`, `ขั้นตอน "${STAGES[idx]}" (${formatThai(dtStr)})`);
+            sendNotify(`ถึงกำหนด: ${job.title}`, `${STAGES[idx]} (${formatThai(dtStr)}) · ผู้ลง: ${job.owner || '-'}`);
           }
         });
       });
-      if (changed) { save(); render(); }
+      if (changed) { pushToCloud(); render(); }
     }
 
     function render() {
-      const doneCount = jobs.filter(j => j.stageIndex >= STAGES.length - 1).length;
+      const doneCount = jobs.filter(j => j.done).length;
       document.getElementById('statTotal').textContent = jobs.length;
       document.getElementById('statActive').textContent = jobs.length - doneCount;
       document.getElementById('statDone').textContent = doneCount;
 
       const filtered = jobs.filter(j => {
-        const isDone = j.stageIndex >= STAGES.length - 1;
-        if (currentFilter === 'active') return !isDone;
-        if (currentFilter === 'done') return isDone;
+        if (currentFilter === 'active') return !j.done;
+        if (currentFilter === 'done') return j.done;
         return true;
       });
 
-      if (filtered.length === 0) {
-        jobList.innerHTML = `
-          <div class="card empty">
-            <div class="empty-icon">📋</div>
-            ยังไม่มีรายการงานในหมวดนี้<br/>เพิ่มงานและตั้งวันที่ด้านบนเพื่อเริ่มแจ้งเตือน
-          </div>
-        `;
+      if (!filtered.length) {
+        jobList.innerHTML = '<div class="card empty"><div class="empty-icon">📋</div>ยังไม่มีรายการงานในหมวดนี้</div>';
         return;
       }
 
       jobList.innerHTML = filtered.map(job => {
-        const isDone = job.stageIndex >= STAGES.length - 1;
         const stepperHtml = STAGES.map((name, idx) => {
-          const cls = idx < job.stageIndex ? 'done' : idx === job.stageIndex ? 'current' : '';
-          const icon = idx < job.stageIndex ? '✓' : idx + 1;
-          return `
-            <div class="step-item ${cls}">
-              <div class="step-circle">${icon}</div>
-              <div class="step-label">${name}</div>
-            </div>
-          `;
+          const isDoneStep = job.done || idx < job.stageIndex;
+          const isCurrent = !job.done && idx === job.stageIndex;
+          const cls = isDoneStep ? 'done' : isCurrent ? 'current' : '';
+          return `<div class="step-item ${cls}"><div class="step-circle">${isDoneStep ? '✓' : idx + 1}</div><div class="step-label">${name}</div></div>`;
         }).join('');
 
         const boxesHtml = STAGES.map((name, idx) => {
-          const cls = idx < job.stageIndex ? 'done' : idx === job.stageIndex ? 'current' : '';
+          const isDoneStep = job.done || idx < job.stageIndex;
+          const isCurrent = !job.done && idx === job.stageIndex;
+          const cls = isDoneStep ? 'done' : isCurrent ? 'current' : '';
           const state = job.notified[idx] ? '✓ แจ้งแล้ว' : 'รอแจ้ง';
           return `
             <div class="stage-box ${cls}">
               <div class="stage-box-head">
                 <span>${idx + 1}. ${name} (${state})</span>
-                <button class="mini-cal-btn" onclick="exportToCalendar(${job.id}, ${idx})" title="เพิ่มขั้นตอนนี้ลงปฏิทิน">📅</button>
+                <button class="mini-cal-btn" onclick="exportToCalendar(${job.id}, ${idx})">📅</button>
               </div>
-              <input type="datetime-local" value="${job.schedule[idx] || ''}"
-                onchange="updateStageDate(${job.id}, ${idx}, this.value)" />
+              <input type="datetime-local" value="${job.schedule[idx] || ''}" onchange="updateStageDate(${job.id}, ${idx}, this.value)" />
             </div>
           `;
         }).join('');
 
+        const actionLabel = job.done
+          ? 'เสร็จสิ้นแล้ว'
+          : (job.stageIndex === 0 ? 'เลื่อนเป็น: ส่งของ/ช่างติดตั้ง' : 'ยืนยันงานสำเร็จ');
+
         return `
-          <article class="job-card ${isDone ? 'completed' : ''}">
+          <article class="job-card ${job.done ? 'completed' : ''}">
             <div class="job-head">
               <div>
                 <div class="job-title">${escapeHtml(job.title)}</div>
-                <span class="badge ${isDone ? 'ok' : ''}">
-                  ${isDone ? '✓ งานสำเร็จ' : '● ' + STAGES[job.stageIndex]}
-                </span>
+                <div class="job-owner">ผู้ลงข้อมูล: <input type="text" value="${escapeHtml(job.owner || '')}" style="display:inline-block;width:auto;padding:2px 8px;font-size:0.78rem;" onchange="updateJobOwner(${job.id}, this.value)" /></div>
+                <span class="badge ${job.done ? 'ok' : ''}">${job.done ? '✓ งานสำเร็จ' : '● ' + STAGES[job.stageIndex]}</span>
               </div>
               <button class="btn-ghost" onclick="deleteJob(${job.id})">ลบ</button>
             </div>
@@ -750,9 +821,7 @@
             <div class="stage-dates">${boxesHtml}</div>
             <div class="card-actions">
               <button class="btn btn-cal" onclick="exportToCalendar(${job.id})">📅 เพิ่มทั้งหมดลงปฏิทิน</button>
-              <button class="btn btn-dark" ${isDone ? 'disabled' : ''} onclick="advanceJob(${job.id})">
-                ${isDone ? 'เสร็จแล้ว' : 'เลื่อนเป็น: ' + STAGES[job.stageIndex + 1]}
-              </button>
+              <button class="btn btn-dark" ${job.done ? 'disabled' : ''} onclick="advanceJob(${job.id})">${actionLabel}</button>
             </div>
           </article>
         `;
@@ -760,10 +829,31 @@
     }
 
     function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
+
+    document.getElementById('saveSyncBtn').addEventListener('click', () => {
+      syncCfg = {
+        room: (roomInput.value || 'default-room').trim(),
+        apiUrl: apiUrlInput.value.trim()
+      };
+      localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg));
+      pullFromCloud();
+    });
+
+    document.getElementById('pullSyncBtn').addEventListener('click', pullFromCloud);
+
+    document.getElementById('copyShareBtn').addEventListener('click', async () => {
+      const u = new URL(window.location.href);
+      u.searchParams.set('room', syncCfg.room);
+      if (syncCfg.apiUrl) u.searchParams.set('api', syncCfg.apiUrl);
+      try {
+        await navigator.clipboard.writeText(u.toString());
+        syncStatus.textContent = 'คัดลอกลิงก์แชร์แล้ว ส่งให้คนอื่นเปิดได้เลย';
+      } catch (e) {
+        prompt('คัดลอกลิงก์แชร์ด้านล่าง:', u.toString());
+      }
+    });
 
     document.querySelectorAll('.tab').forEach(tab => {
       tab.addEventListener('click', () => {
@@ -781,6 +871,7 @@
     initDefaultDates();
     updatePermUI();
     render();
+    pullFromCloud();
     checkDueNotifications();
     setInterval(checkDueNotifications, 30000);
   </script>
